@@ -6,7 +6,6 @@ local osdclient = "qs ipc call osd"
 hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd(osdclient .. " volumeRaise"))
 hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd(osdclient .. " volumeLower"))
 hl.bind("XF86AudioMute", hl.dsp.exec_cmd(osdclient .. " volumeMuteToggle"))
-hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd("~/.dotfiles/bin/audio-input-mute"))
 hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("~/.dotfiles/bin/brightness-display +5%"))
 hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("~/.dotfiles/bin/brightness-display 5%-"))
 hl.bind("XF86KbdBrightnessUp", hl.dsp.exec_cmd("~/.dotfiles/bin/brightness-keyboard up"))
@@ -21,8 +20,16 @@ hl.bind("ALT + XF86MonBrightnessDown", hl.dsp.exec_cmd("~/.dotfiles/bin/brightne
 
 -- Playerctl
 hl.bind("XF86AudioNext", hl.dsp.exec_cmd(osdclient .. " --playerctl next"))
-hl.bind("XF86AudioPause", hl.dsp.exec_cmd(osdclient .. " --playerctl play-pause"))
-hl.bind("XF86AudioPlay", hl.dsp.exec_cmd(osdclient .. " --playerctl play-pause"))
+hl.bind(
+	"XF86AudioPlay",
+	hl.dsp.exec_cmd('playerctl play  && qs ipc call osd messageShow "Playing" play'),
+	{ locked = true }
+)
+hl.bind(
+	"XF86AudioPause",
+	hl.dsp.exec_cmd('playerctl pause && qs ipc call osd messageShow "Paused" pause'),
+	{ locked = true }
+)
 hl.bind("XF86AudioPrev", hl.dsp.exec_cmd(osdclient .. " --playerctl previous"))
 
 -- Audio output switch

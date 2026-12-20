@@ -103,3 +103,7 @@ zinit light-mode for \
     zdharma-continuum/zinit-annex-rust
 
 export PATH="$HOME/.local/bin:$PATH"
+
+
+# Added by Antigravity CLI installer
+export PATH="/home/hamza/.local/bin:$PATH"
