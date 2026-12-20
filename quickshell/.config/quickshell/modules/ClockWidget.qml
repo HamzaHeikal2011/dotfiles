@@ -1,69 +1,30 @@
-// ClockWidget.qml — mirrors waybar's "clock" module (12h format + right-click tz-select).
+// ClockWidget.qml — mirrors waybar's clock module (12h format + right-click tz-select).
+// Uses SystemClock instead of spawning `date` every second.
+import Quickshell
 import Quickshell.Io
 import QtQuick
-import QtQuick.Controls
 import "../"
+import "../components"
 
-Item {
+BarButton {
     id: root
-    implicitWidth: label.implicitWidth + Theme.innerPad
-    implicitHeight: Theme.barHeight - 8
 
-    property string timeText: ""
-    property string dateText: ""
+    label: Qt.formatDateTime(clock.date, "hh:mm AP")
+    tooltipText: Qt.formatDateTime(clock.date, "dddd, d MMMM yyyy")
 
-    Text {
-        id: label
-        anchors.centerIn: parent
-        text: root.timeText
-        color: Theme.foreground
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontSize
-        font.weight: Theme.fontWeight
-    }
+    onRightClicked: tzProc.running = true
 
-    ToolTip.text: root.dateText
-    ToolTip.visible: mouse.containsMouse
-    ToolTip.delay: 400
-
-    MouseArea {
-        id: mouse
-        anchors.fill: parent
-        hoverEnabled: true
-        acceptedButtons: Qt.RightButton
-        onClicked: tzProc.running = true
-    }
-
-    Process {
-        id: timeProc
-        command: ["date", "+%I:%M %p"]
-        stdout: StdioCollector {
-            onStreamFinished: root.timeText = this.text.trim()
-        }
-    }
-
-    Process {
-        id: dateProc
-        command: ["date", "+%A, %d %B %Y"]
-        stdout: StdioCollector {
-            onStreamFinished: root.dateText = this.text.trim()
-        }
+    // Minutes precision is enough for hh:mm — no per-second wakeups.
+    SystemClock {
+        id: clock
+        precision: SystemClock.Minutes
     }
 
     Process {
         id: tzProc
-        command: ["sh", "-c", "~/.dotfiles/bin/launch-floating-terminal-with-presentation ~/.dotfiles/bin/tz-select"]
-    }
-
-    Timer {
-        interval: 1000
-        running: true
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: {
-            timeProc.running = true;
-            // Only need the date string to change once a minute, but this is cheap.
-            dateProc.running = true;
-        }
+        command: [
+            "sh", "-c",
+            "~/.dotfiles/bin/launch-floating-terminal-with-presentation ~/.dotfiles/bin/tz-select"
+        ]
     }
 }

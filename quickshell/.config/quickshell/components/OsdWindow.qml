@@ -1,6 +1,4 @@
-// OsdWindow.qml — replaces swayosd's popup. Single instance (see
-// shell.qml), same "only exists on screen while active" shape as
-// ToastWindow — exclusionMode: Ignore, driven entirely by Osd.active.
+// OsdWindow.qml — replaces swayosd's popup.
 import Quickshell
 import Quickshell.Wayland
 import QtQuick
@@ -9,9 +7,7 @@ import "../"
 
 PanelWindow {
     id: osd
-
     screen: Quickshell.screens[0]
-
     visible: Osd.active
     color: "transparent"
     WlrLayershell.layer: WlrLayer.Overlay
@@ -20,24 +16,26 @@ PanelWindow {
 
     anchors { bottom: true }
     margins.bottom: 80
-
     implicitWidth: 260
     implicitHeight: 64
 
     readonly property var volumeIcons: ["󰕿", "󰖀", "󰕾"]
-    // Matches the muted/low/medium/high vocabulary audio-output-switch
-    // already computes for its icon_state.
-    readonly property var outputIcons: ({ muted: "󰝟", low: "󰕿", medium: "󰖀", high: "󰕾" })
+    readonly property var outputIcons: ({
+        muted: "󰝟",
+        low: "󰕿",
+        medium: "󰖀",
+        high: "󰕾"
+    })
 
     readonly property string icon: {
         if (Osd.kind === "volume") {
             if (Osd.muted) return "󰝟";
             return volumeIcons[Math.min(2, Math.floor(Osd.value / 34))];
         }
-        if (Osd.kind === "brightness") return "󰃟";
-        if (Osd.kind === "kbdBacklight") return "󰥻";
+        if (Osd.kind === "brightness") return "󰃠";
+        if (Osd.kind === "kbdBacklight") return "󰥔";
         if (Osd.kind === "mic") return Osd.muted ? "󰍭" : "󰍬";
-        if (Osd.kind === "message") return outputIcons[Osd.iconState] ?? "󰕾";
+        if (Osd.kind === "message") return outputIcons[Osd.iconState] ?? "";
         return "";
     }
 
@@ -46,7 +44,10 @@ PanelWindow {
         if (Osd.kind === "message") return Osd.message;
         return Osd.value + "%";
     }
-    readonly property bool showBar: Osd.kind === "volume" || Osd.kind === "brightness" || Osd.kind === "kbdBacklight"
+
+    readonly property bool showBar: Osd.kind === "volume"
+        || Osd.kind === "brightness"
+        || Osd.kind === "kbdBacklight"
 
     Rectangle {
         anchors.fill: parent
@@ -54,11 +55,21 @@ PanelWindow {
         color: Theme.background
         border.width: 1
         border.color: Theme.border
-
         opacity: osd.visible ? 1 : 0
         scale: osd.visible ? 1 : 0.92
-        Behavior on opacity { NumberAnimation { duration: Theme.animNormal; easing.type: Theme.easeType } }
-        Behavior on scale { NumberAnimation { duration: Theme.animNormal; easing.type: Theme.easeType } }
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: Theme.animNormal
+                easing.type: Theme.easeType
+            }
+        }
+        Behavior on scale {
+            NumberAnimation {
+                duration: Theme.animNormal
+                easing.type: Theme.easeType
+            }
+        }
 
         RowLayout {
             anchors.fill: parent
@@ -96,7 +107,10 @@ PanelWindow {
                         height: parent.height
                         radius: 2
                         color: Osd.muted ? Theme.muted : Theme.foreground
-                        Behavior on width { NumberAnimation { duration: Theme.animFast } }
+
+                        Behavior on width {
+                            NumberAnimation { duration: Theme.animFast }
+                        }
                     }
                 }
             }

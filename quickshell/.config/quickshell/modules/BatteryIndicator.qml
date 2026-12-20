@@ -1,64 +1,158 @@
-// BatteryIndicator.qml — mirrors waybar's "battery" module, backed by
-// Quickshell's native UPower integration instead of sysfs polling.
-import Quickshell.Io
+// BatteryPanel.qml — battery detail: level, state, rate, time remaining.
+import Quickshell
 import Quickshell.Services.UPower
 import QtQuick
+import QtQuick.Layouts
 import "../"
-import "../components"
 
-BarButton {
+Item {
     id: root
+    implicitWidth: 320
+    implicitHeight: 220
 
-    property var popupScreen: null
+    property var device: null
+    property bool ready: false
+    property int pct: 0
+    property bool charging: false
 
-    readonly property var device: UPower.displayDevice
-    readonly property bool ready: device && device.ready && device.isLaptopBattery
+    readonly property real changeRate: (ready && device && device.changeRate !== undefined) ? device.changeRate : 0
+    readonly property real timeToEmpty: (ready && device && device.timeToEmpty !== undefined) ? device.timeToEmpty : 0
+    readonly property real timeToFull: (ready && device && device.timeToFull !== undefined) ? device.timeToFull : 0
 
-    // NOTE: Quickshell's UPowerDevice.percentage has been observed reporting
-    // a 0-1 fraction rather than 0-100 here (that's the "stuck at 1%" bug —
-    // Math.round(0.76) === 1). Detect the scale defensively so this keeps
-    // working if that ever changes upstream.
-    readonly property real rawPct: ready ? device.percentage : 0
-    readonly property int pct: ready ? Math.round(rawPct <= 1 ? rawPct * 100 : rawPct) : 0
-    readonly property bool charging: ready && device.state === UPowerDeviceState.Charging
-
-    // Discharging levels, indexed by floor(pct / 10), 0-90.
-    readonly property var icons: [
-        "󰂎", "󰁺", "󰁻", "󰁼", "󰁽",
-        "󰁾", "󰁿", "󰂀", "󰂁", "󰂂"
-    ]
-    // Charging counterparts, same indexing.
-    readonly property var chargingIcons: [
-        "󰂅", "󰢜", "󰂆", "󰂇", "󰂈",
-        "󰢝", "󰂉", "󰢞", "󰂊", "󰢟"
-    ]
-
-    iconMode: true
-    visible: ready
-    label: ready ? iconFor(pct) : ""
-    textColor: {
-        if (pct <= 10 && !charging) return Theme.critical;
-        if (pct <= 20 && !charging) return Theme.warning;
-        return Theme.foreground;
+    readonly property string stateText: {
+        if (!ready || !device || device.state === undefined) return "No battery";
+        switch (device.state) {
+            case UPowerDeviceState.Charging: return "Charging";
+            case UPowerDeviceState.Discharging: return "Discharging";
+            case UPowerDeviceState.FullyCharged: return "Fully charged";
+            case UPowerDeviceState.PendingCharge: return "Pending charge";
+            case UPowerDeviceState.PendingDischarge: return "Pending discharge";
+            case UPowerDeviceState.Empty: return "Empty";
+            default: return "Unknown";
+        }
     }
-    tooltipText: {
+
+    readonly property string rateText: {
         if (!ready) return "";
-        const rate = Math.abs(device.changeRate).toFixed(1);
-        return charging ? (rate + "W↑ " + pct + "%") : (rate + "W↓ " + pct + "%");
+        const w = Math.abs(changeRate);
+        if (w < 0.05) return "";
+        return w.toFixed(1) + "W " + (charging ? "↑" : "↓");
     }
 
-    function iconFor(percentage) {
-        const idx = Math.max(0, Math.min(icons.length - 1, Math.floor(percentage / 10)));
-        return (root.charging ? root.chargingIcons : root.icons)[idx];
+    readonly property string etaText: {
+        if (!ready) return "";
+        const secs = charging ? timeToFull : timeToEmpty;
+        if (!secs || secs <= 0) return "";
+        const h = Math.floor(secs / 3600);
+        const m = Math.floor((secs % 3600) / 60);
+        const prefix = charging ? "Full in " : "Empty in ";
+        return h > 0 ? (prefix + h + "h " + m + "m") : (prefix + m + "m");
     }
 
-    onLeftClicked: popup.open = !popup.open
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: 12
 
-    Popup {
-        id: popup
-        targetScreen: root.popupScreen
-        panelWidth: 300
-        panelHeight: 200
-        content: BatteryPanel { device: root.device; ready: root.ready; pct: root.pct; charging: root.charging }
+        RowLayout {
+            Layout.fillWidth: true
+            Text {
+                text: "Battery"
+                color: Theme.foreground
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSize + 1
+                font.weight: Font.Bold
+            }
+            Item { Layout.fillWidth: true }
+            Text {
+                text: root.ready ? root.stateText : "—"
+                color: Theme.muted
+                font.family: Theme.fontFamily
+                font.pixelSize: 11
+            }
+        }
+
+        Text {
+            Layout.alignment: Qt.AlignHCenter
+            text: root.ready ? (root.pct + "%") : "—"
+            color: {
+                if (!root.ready) return Theme.muted;
+                if (!root.charging && root.pct <= 10) return Theme.critical;
+                if (!root.charging && root.pct <= 20) return Theme.warning;
+                return Theme.foreground;
+            }
+            font.family: Theme.fontFamily
+            font.pixelSize: 36
+            font.weight: Font.Bold
+        }
+
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: 8
+            radius: 4
+            color: Theme.inactiveBorder
+
+            Rectangle {
+                width: parent.width * Math.max(0, Math.min(1, root.pct / 100))
+                height: parent.height
+                radius: 4
+                color: {
+                    if (!root.ready) return Theme.muted;
+                    if (!root.charging && root.pct <= 10) return Theme.critical;
+                    if (!root.charging && root.pct <= 20) return Theme.warning;
+                    return Theme.foreground;
+                }
+
+                Behavior on width {
+                    NumberAnimation { duration: Theme.animNormal; easing.type: Theme.easeType }
+                }
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 0
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 2
+                Text {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: "Rate"
+                    color: Theme.muted
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 10
+                }
+                Text {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: root.rateText.length > 0 ? root.rateText : "—"
+                    color: Theme.foreground
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 12
+                    font.weight: Font.DemiBold
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 2
+                Text {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: "Time"
+                    color: Theme.muted
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 10
+                }
+                Text {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: root.etaText.length > 0 ? root.etaText : "—"
+                    color: Theme.foreground
+                    font.family: Theme.fontFamily
+                    font.pixelSize: 12
+                    font.weight: Font.DemiBold
+                }
+            }
+        }
+
+        Item { Layout.fillHeight: true }
     }
 }

@@ -1,56 +1,47 @@
-// NotificationIndicator.qml — mirrors waybar's "custom/notification"
-// module, but backed by Quickshell's own Notifications singleton
-// (services/Notifications.qml) instead of polling swaync-client. No swaync
-// process needs to be running at all now — see autostart.lua.
+import Quickshell.Bluetooth
+import Quickshell.Io
 import QtQuick
 import "../"
 import "../components"
 
 BarButton {
     id: root
-
     property var popupScreen: null
 
-    readonly property var icons: ({
-        "notification": "󱅫",
-        "none": "󰂜",
-        "dnd-notification": "󰂠",
-        "dnd-none": "󰪓"
-    })
+    readonly property var adapter: Bluetooth.defaultAdapter
+    readonly property int connectedCount: {
+        if (!adapter) return 0;
+        let count = 0;
+        for (const dev of adapter.devices.values) if (dev.connected) count++;
+        return count;
+    }
+
+    readonly property string iconOn: "󰂯"
+    readonly property string iconOff: "󰂲"
 
     iconMode: true
-    label: icons[Notifications.iconState] ?? "󰂜"
-    tooltipText: Notifications.unreadCount > 0 ? (Notifications.unreadCount + " unread") : ""
+    label: (!adapter || !adapter.enabled) ? iconOff : iconOn
+    textColor: (!adapter || !adapter.enabled)
+        ? Theme.muted
+        : (connectedCount > 0 ? Theme.foreground : Theme.muted)
+    tooltipText: (!adapter || !adapter.enabled)
+        ? "Bluetooth off"
+        : ("Devices connected: " + connectedCount)
 
-    onLeftClicked: {
-        Notifications.togglePanel();
-        if (Notifications.panelOpen) Notifications.markAllRead();
+    onLeftClicked: popup.open = !popup.open
+    onRightClicked: launchProc.running = true
+
+    Process {
+        id: launchProc
+        command: ["sh", "-c", "~/.dotfiles/bin/launch-bluetooth"]
     }
-    onRightClicked: Notifications.toggleDnd()
 
     Popup {
         id: popup
         targetScreen: root.popupScreen
-        panelWidth: 320
-        panelHeight: 360
-        content: NotificationPanel {}
-    }
-
-    // Two plain (imperative, not declarative-bound) properties kept in sync
-    // both ways: Popup's own outside-click handler assigns `popup.open`
-    // directly, which would silently sever a one-way `open: Notifications.
-    // panelOpen` binding the moment that first happens. Syncing imperatively
-    // in both directions avoids that.
-    Connections {
-        target: Notifications
-        function onPanelOpenChanged() {
-            if (popup.open !== Notifications.panelOpen) popup.open = Notifications.panelOpen;
-        }
-    }
-    Connections {
-        target: popup
-        function onOpenChanged() {
-            if (Notifications.panelOpen !== popup.open) Notifications.panelOpen = popup.open;
-        }
+        anchorX: root.popupAnchorX
+        panelWidth: 340
+        panelHeight: 400
+        content: BluetoothPanel { adapter: root.adapter }
     }
 }
