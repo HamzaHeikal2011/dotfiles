@@ -1,3 +1,4 @@
+// BluetoothIndicator.qml — native BlueZ, proper glyphs.
 import Quickshell.Bluetooth
 import Quickshell.Io
 import QtQuick

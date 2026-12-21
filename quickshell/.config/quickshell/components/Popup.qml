@@ -1,7 +1,7 @@
 // Popup.qml — shared dropdown panel.
-// - positions itself under the bar button that opened it (anchorX)
-// - slides + fades in/out
-// - uses WlrKeyboardFocus.None (fixes Qt textinput "disableSurface" warning)
+// Uses WlrKeyboardFocus.OnDemand so text fields inside panels (e.g. the
+// Wi-Fi password prompt) can receive keyboard input. This brings back the
+// harmless "qt.qpa.wayland.textinput ... Trying to disable ..." WARN line.
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
@@ -15,23 +15,19 @@ PanelWindow {
     screen: targetScreen ?? Quickshell.screens[0]
 
     property bool open: false
-    property real anchorX: 0          // screen x of the bar button centre
+    property real anchorX: 0
     property int panelWidth: 320
     property int panelHeight: 240
 
     default property alias content: contentLoader.sourceComponent
 
-    // Keep the surface alive while the close animation runs.
     property bool _closing: false
     visible: open || _closing
 
     color: "transparent"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell:popup"
-    // None because these panels contain no text inputs. OnDemand made Qt try
-    // to disable a surface that wasn't focused, producing the warning.
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-    focusable: false
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
     exclusionMode: ExclusionMode.Ignore
 
     anchors { top: true; left: true }
@@ -48,9 +44,11 @@ PanelWindow {
 
     onOpenChanged: {
         if (open) {
+            closeAnim.stop();
             _closing = false;
             openAnim.restart();
         } else {
+            openAnim.stop();
             _closing = true;
             closeAnim.restart();
         }
@@ -79,8 +77,9 @@ PanelWindow {
 
     Rectangle {
         id: box
-        anchors.fill: parent
-        anchors.topMargin: 0
+        width: parent.width
+        height: parent.height - 8
+        x: 0
         y: 0
         opacity: 0
         scale: 0.97

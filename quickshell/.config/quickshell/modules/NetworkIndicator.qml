@@ -1,6 +1,6 @@
-// NetworkIndicator.qml — mirrors waybar's "network" module.
-// Quickshell has no built-in network singleton, so this polls nmcli the same
-// way waybar's own network module effectively summarizes NetworkManager state.
+// NetworkIndicator.qml — native Quickshell.Networking, no nmcli polling.
+import Quickshell
+import Quickshell.Networking
 import Quickshell.Io
 import QtQuick
 import "../"
@@ -8,84 +8,53 @@ import "../components"
 
 BarButton {
     id: root
-
     property var popupScreen: null
-
     iconMode: true
+
+    readonly property var devices: Networking.devices ? Networking.devices.values : []
+    readonly property var connectedDevice: devices.find(d => d.connected) ?? null
+    readonly property bool isWifi: connectedDevice ? connectedDevice.type === DeviceType.Wifi : false
+    readonly property bool isWired: connectedDevice ? connectedDevice.type === DeviceType.Wired : false
+
+    readonly property var activeNetwork: {
+        if (!isWifi || !connectedDevice || !connectedDevice.networks) return null;
+        const nets = connectedDevice.networks.values ?? [];
+        return nets.find(n => n.connected) ?? null;
+    }
+
+    readonly property real signalStrength: activeNetwork ? activeNetwork.signalStrength : 0
+    readonly property var wifiIcons: ["󰤯", "󰤟", "󰤢", "󰤥", "󰤨"]
+
+    readonly property string icon: {
+        if (!connectedDevice) return "󰤭";
+        if (isWired) return "󰈀";
+        const idx = Math.min(4, Math.max(0, Math.floor(signalStrength * 5)));
+        return wifiIcons[idx];
+    }
+
+    readonly property string tooltip: {
+        if (!connectedDevice) return "Disconnected";
+        if (isWired) return "Ethernet connected";
+        return activeNetwork ? (activeNetwork.name ?? "Wi-Fi connected") : "Wi-Fi connected";
+    }
+
     label: icon
     tooltipText: tooltip
 
-    property string icon: "󰤮"
-    property string tooltip: "Disconnected"
-
-    readonly property var wifiIcons: ["󰤯", "󰤟", "󰤢", "󰤥", "󰤨"]
-
     onLeftClicked: popup.open = !popup.open
     onRightClicked: launchProc.running = true
-
-    Process {
-        id: pollProc
-        // TYPE,STATE for the primary connected device; SIGNAL for wifi.
-        command: ["sh", "-c", "nmcli -t -f TYPE,STATE,CONNECTION device status | awk -F: '$2==\"connected\"{print; exit}'"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const line = this.text.trim();
-                if (!line) {
-                    root.icon = "󰤮";
-                    root.tooltip = "Disconnected";
-                    return;
-                }
-                const parts = line.split(":");
-                const type = parts[0] ?? "";
-                const conn = parts[2] ?? "";
-                if (type === "ethernet") {
-                    root.icon = "󰀂";
-                    root.tooltip = "Connected (" + conn + ")";
-                } else if (type === "wifi") {
-                    root.tooltip = conn;
-                    signalProc.running = true;
-                } else {
-                    root.icon = "󰀂";
-                    root.tooltip = conn || "Connected";
-                }
-            }
-        }
-    }
-
-    Process {
-        id: signalProc
-        command: ["sh", "-c", "nmcli -t -f active,signal dev wifi | awk -F: '$1==\"yes\"{print $2; exit}'"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const signal = parseInt(this.text.trim());
-                if (isNaN(signal)) {
-                    root.icon = root.wifiIcons[0];
-                    return;
-                }
-                const idx = Math.min(root.wifiIcons.length - 1, Math.floor(signal / 25));
-                root.icon = root.wifiIcons[idx];
-            }
-        }
-    }
 
     Process {
         id: launchProc
         command: ["sh", "-c", "~/.dotfiles/bin/launch-wifi"]
     }
 
-    Timer {
-        interval: 3000
-        running: true
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: pollProc.running = true
-    }
-
     Popup {
         id: popup
         targetScreen: root.popupScreen
-        panelWidth: 320
-        panelHeight: 280
+        anchorX: root.popupAnchorX
+        panelWidth: 340
+        panelHeight: 380
         content: NetworkPanel { open: popup.open }
     }
 }

@@ -1,5 +1,7 @@
-import Quickshell.Bluetooth
-import Quickshell.Io
+// NotificationIndicator.qml — native Quickshell.Notifications, proper glyphs.
+// NOTE: NotificationPanel { } is instantiated without an `open:` binding
+// because the panel does not expose that property. The `Loader.active:
+// popup.open` inside Popup already handles lazy instantiation.
 import QtQuick
 import "../"
 import "../components"
@@ -8,40 +10,28 @@ BarButton {
     id: root
     property var popupScreen: null
 
-    readonly property var adapter: Bluetooth.defaultAdapter
-    readonly property int connectedCount: {
-        if (!adapter) return 0;
-        let count = 0;
-        for (const dev of adapter.devices.values) if (dev.connected) count++;
-        return count;
-    }
-
-    readonly property string iconOn: "󰂯"
-    readonly property string iconOff: "󰂲"
+    readonly property var icons: ({
+        "notification": "󰂚",
+        "none": "󰂛",
+        "dnd-notification": "󰂛",
+        "dnd-none": "󰂛"
+    })
 
     iconMode: true
-    label: (!adapter || !adapter.enabled) ? iconOff : iconOn
-    textColor: (!adapter || !adapter.enabled)
-        ? Theme.muted
-        : (connectedCount > 0 ? Theme.foreground : Theme.muted)
-    tooltipText: (!adapter || !adapter.enabled)
-        ? "Bluetooth off"
-        : ("Devices connected: " + connectedCount)
+    label: icons[Notifications.iconState] ?? ""
+    tooltipText: Notifications.unreadCount > 0
+        ? (Notifications.unreadCount + " unread")
+        : ""
 
     onLeftClicked: popup.open = !popup.open
-    onRightClicked: launchProc.running = true
-
-    Process {
-        id: launchProc
-        command: ["sh", "-c", "~/.dotfiles/bin/launch-bluetooth"]
-    }
+    onRightClicked: Notifications.toggleDnd()
 
     Popup {
         id: popup
         targetScreen: root.popupScreen
         anchorX: root.popupAnchorX
-        panelWidth: 340
-        panelHeight: 400
-        content: BluetoothPanel { adapter: root.adapter }
+        panelWidth: 360
+        panelHeight: 440
+        content: NotificationPanel {}
     }
 }

@@ -1,4 +1,4 @@
-// ClockWidget.qml — mirrors waybar's clock module (12h format + right-click tz-select).
+// ClockWidget.qml — mirrors waybar's clock module (12h + right-click tz-select).
 // Uses SystemClock instead of spawning `date` every second.
 import Quickshell
 import Quickshell.Io
@@ -8,6 +8,10 @@ import "../components"
 
 BarButton {
     id: root
+
+    // Declared so Bar.qml can assign it (the bar passes the target screen
+    // to every indicator uniformly). Not used by the clock itself.
+    property var popupScreen: null
 
     label: Qt.formatDateTime(clock.date, "hh:mm AP")
     tooltipText: Qt.formatDateTime(clock.date, "dddd, d MMMM yyyy")

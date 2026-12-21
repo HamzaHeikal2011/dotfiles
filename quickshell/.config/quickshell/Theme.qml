@@ -1,5 +1,5 @@
 // Theme.qml — shared design tokens for the whole shell.
-// Strictly monochrome: black, gray shades, off-white. No pure white.
+// Strictly monochrome: black, shades of gray, off-white. No pure white.
 pragma Singleton
 import Quickshell
 import QtQuick
@@ -36,7 +36,7 @@ Singleton {
 
     // --- Icon buttons ---
     readonly property int iconFontSize: 13
-    readonly property int iconButtonSize: barHeight - 14
+    readonly property int iconButtonSize: 18
     readonly property int iconRowSpacing: 3
     readonly property int hoverPreviewHeadroom: 40
 
