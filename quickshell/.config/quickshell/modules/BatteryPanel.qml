@@ -1,6 +1,6 @@
 // BatteryPanel.qml — battery detail: level, state, rate, time remaining.
-// NOTE: properties are NOT `required`. `device` can be null at init, and
-// marking `required` caused "Cannot assign to non-existent property" errors.
+// Properties are declared as plain (non-required) so BatteryIndicator.qml
+// can assign device/ready/pct/charging in any order without init errors.
 import Quickshell
 import Quickshell.Services.UPower
 import QtQuick

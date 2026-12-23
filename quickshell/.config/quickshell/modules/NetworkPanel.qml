@@ -1,4 +1,5 @@
-// NetworkPanel.qml — Wi-Fi list, connect/disconnect/forget, password prompt.
+// NetworkPanel.qml — Wi-Fi list, auto-scans on open, connect/disconnect/
+// forget, password prompt for secured networks.
 import Quickshell
 import Quickshell.Networking
 import QtQuick
@@ -9,7 +10,7 @@ import "../"
 Item {
     id: root
     implicitWidth: 340
-    implicitHeight: 380
+    implicitHeight: 400
 
     property bool open: false
 
@@ -39,14 +40,23 @@ Item {
             net.connect();
         } else {
             pendingNetwork = net;
-            passwordField.forceActiveFocus();
+            Qt.callLater(() => passwordField.forceActiveFocus());
         }
+    }
+
+    // Turn scanning on for the lifetime of the panel so new networks show up.
+    Component.onCompleted: {
+        if (root.wifiDevice) root.wifiDevice.scannerEnabled = true;
+    }
+    Component.onDestruction: {
+        if (root.wifiDevice) root.wifiDevice.scannerEnabled = false;
     }
 
     ColumnLayout {
         anchors.fill: parent
         spacing: 10
 
+        // Header
         RowLayout {
             Layout.fillWidth: true
             Text {
@@ -58,7 +68,7 @@ Item {
             }
             Item { Layout.fillWidth: true }
             Text {
-                visible: wifiDevice?.scanning ?? false
+                visible: root.wifiDevice?.scannerEnabled ?? false
                 text: "Scanning…"
                 color: Theme.muted
                 font.family: Theme.fontFamily
@@ -66,6 +76,7 @@ Item {
             }
         }
 
+        // Rescan
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: 30
@@ -84,14 +95,20 @@ Item {
             MouseArea {
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
-                onClicked: if (wifiDevice) wifiDevice.scannerEnabled = !wifiDevice.scannerEnabled
+                onClicked: {
+                    if (root.wifiDevice) {
+                        root.wifiDevice.scannerEnabled = false;
+                        root.wifiDevice.scannerEnabled = true;
+                    }
+                }
             }
         }
 
+        // Password prompt
         Rectangle {
             visible: root.pendingNetwork !== null
             Layout.fillWidth: true
-            implicitHeight: 76
+            implicitHeight: 84
             radius: Theme.radius - 6
             color: Theme.backgroundAlt
             border.width: 1
@@ -101,14 +118,19 @@ Item {
                 anchors.fill: parent
                 anchors.margins: 8
                 spacing: 4
+
                 Text {
-                    text: root.pendingNetwork ? ("Password for " + root.pendingNetwork.name) : ""
+                    text: root.pendingNetwork
+                        ? ("Password for " + root.pendingNetwork.name) : ""
                     color: Theme.foreground
                     font.family: Theme.fontFamily
                     font.pixelSize: 11
                 }
+
                 RowLayout {
                     Layout.fillWidth: true
+                    spacing: 6
+
                     TextField {
                         id: passwordField
                         Layout.fillWidth: true
@@ -130,10 +152,17 @@ Item {
                             }
                         }
                     }
+
                     Rectangle {
                         implicitWidth: 56; implicitHeight: 28
-                        radius: 6; color: Theme.foreground
-                        Text { anchors.centerIn: parent; text: "Connect"; color: Theme.background; font.pixelSize: 11 }
+                        radius: 6
+                        color: Theme.foreground
+                        Text {
+                            anchors.centerIn: parent
+                            text: "Connect"
+                            color: Theme.background
+                            font.pixelSize: 11
+                        }
                         MouseArea {
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
@@ -146,10 +175,28 @@ Item {
                             }
                         }
                     }
+
+                    Rectangle {
+                        implicitWidth: 24; implicitHeight: 28
+                        radius: 6
+                        color: "transparent"
+                        Text {
+                            anchors.centerIn: parent
+                            text: "✕"
+                            color: Theme.muted
+                            font.pixelSize: 12
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.pendingNetwork = null
+                        }
+                    }
                 }
             }
         }
 
+        // Network list
         ListView {
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -163,7 +210,7 @@ Item {
                 required property int index
 
                 width: ListView.view.width
-                implicitHeight: 44
+                implicitHeight: 48
                 radius: Theme.radius - 6
                 color: row.modelData.connected ? Theme.backgroundAlt : "transparent"
                 border.width: row.modelData.connected ? 1 : 0
@@ -197,7 +244,8 @@ Item {
                             text: {
                                 if (row.modelData.connected) return "Connected";
                                 if (row.modelData.known) return "Saved";
-                                return row.modelData.security === WifiSecurityType.Open ? "Open" : "Secured";
+                                return row.modelData.security === WifiSecurityType.Open
+                                    ? "Open" : "Secured";
                             }
                             color: Theme.muted
                             font.family: Theme.fontFamily
@@ -252,7 +300,11 @@ Item {
             Layout.fillHeight: true
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
-            text: root.wifiDevice ? "No networks found" : "No Wi-Fi adapter"
+            text: {
+                if (!root.wifiDevice) return "No Wi-Fi adapter";
+                if (root.wifiDevice.scannerEnabled) return "Scanning…";
+                return "No networks found";
+            }
             color: Theme.muted
             font.family: Theme.fontFamily
             font.pixelSize: 12
